@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Wellness Assistant</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Plus+Jakarta+Sans:wght@200;400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --primary: #818cf8;
+            --primary-glow: rgba(129, 140, 248, 0.5);
+            --secondary: #c084fc;
+            --accent: #22d3ee;
+            --success: #34d399;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --bg: #020617;
+            --card-hover: rgba(255, 255, 255, 0.05);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg);
+            background-image:
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(168, 85, 247, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(34, 211, 238, 0.1) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(244, 63, 94, 0.1) 0px, transparent 50%);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 40px 20px;
+            overflow-x: hidden;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        header h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            background: linear-gradient(135deg, #fff 0%, var(--primary) 50%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+            filter: drop-shadow(0 0 20px rgba(129, 140, 248, 0.3));
+        }
+
+        .status-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            font-size: 0.9rem;
+            color: var(--text-dim);
+            background: rgba(255, 255, 255, 0.03);
+            width: fit-content;
+            margin: 0 auto;
+            padding: 6px 16px;
+            border-radius: 100px;
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(10px);
+        }
+
+        .connection-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #64748b;
+            box-shadow: 0 0 10px #64748b;
+            transition: all 0.5s ease;
+        }
+
+        .card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 32px;
+            padding: 32px;
+            box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            background: rgba(15, 23, 42, 0.7);
+        }
+
+        .card-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 24px;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title::before {
+            content: '';
+            width: 4px;
+            height: 12px;
+            background: var(--primary);
+            border-radius: 2px;
+            box-shadow: 0 0 10px var(--primary);
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .metric-box {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 24px;
+            padding: 24px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .metric-box:hover {
+            background: rgba(255, 255, 255, 0.04);
+            transform: translateY(-2px);
+        }
+
+        .metric-label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+        }
+
+        .metric-value-container {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .metric-value {
+            font-family: 'Outfit', sans-serif;
+            font-size: 4rem;
+            font-weight: 800;
+            line-height: 1;
+            background: linear-gradient(to bottom, #fff, #cbd5e1);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .metric-unit {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .status-pill-container {
+            margin-top: 24px;
+            text-align: center;
+        }
+
+        .status-indicator {
+            padding: 10px 24px;
+            border-radius: 100px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid transparent;
+        }
+
+        .status-none {
+            background: rgba(148, 163, 184, 0.1);
+            color: var(--text-dim);
+        }
+
+        .status-relaxed {
+            background: rgba(52, 211, 153, 0.1);
+            color: var(--success);
+            border-color: rgba(52, 211, 153, 0.2);
+            box-shadow: 0 0 20px rgba(52, 211, 153, 0.1);
+        }
+
+        .status-normal {
+            background: rgba(251, 191, 36, 0.1);
+            color: var(--warning);
+            border-color: rgba(251, 191, 36, 0.2);
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.1);
+        }
+
+        .status-fatigue {
+            background: rgba(248, 113, 113, 0.1);
+            color: var(--danger);
+            border-color: rgba(248, 113, 113, 0.2);
+            box-shadow: 0 0 20px rgba(248, 113, 113, 0.1);
+        }
+
+        .wave-container {
+            height: 140px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .chart-box {
+            height: 160px;
+        }
+
+        .ai-card {
+            background: linear-gradient(135deg, rgba(129, 140, 248, 0.15) 0%, rgba(192, 132, 252, 0.15) 100%);
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            display: none;
+            padding: 32px;
+            border-radius: 32px;
+            animation: slideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px) scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .ai-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            color: var(--secondary);
+            font-family: 'Outfit', sans-serif;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .ai-message {
+            font-size: 1.25rem;
+            line-height: 1.6;
+            font-weight: 400;
+            color: #fff;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            position: relative;
+            padding-left: 20px;
+            border-left: 2px solid var(--secondary);
+        }
+
+        /* Animated background pulse for the wave */
+        @keyframes glow {
+            0% {
+                opacity: 0.3;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+
+            100% {
+                opacity: 0.3;
+            }
+        }
+
+        .glow-effect {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, var(--primary-glow), transparent 70%);
+            animation: glow 4s infinite ease-in-out;
+            pointer-events: none;
+        }
+
+        @media (max-width: 640px) {
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+
+            header h1 {
+                font-size: 2.5rem;
+            }
+
+            .metric-value {
+                font-size: 3rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>HRV Wellness Monitor WEB UI</h1>
+            <div class="status-header">
+                <span id="connDot" class="connection-dot"></span>
+                <span id="connText">Initialising Data Stream...</span>
+            </div>
+        </header>
+
+        <!-- Main Metrics Card -->
+        <div class="card">
+            <div class="card-title">Real-Time Core Metrics</div>
+            <div class="metrics-grid">
+                <div class="metric-box">
+                    <div class="metric-label">Heart Rate</div>
+                    <div class="metric-value-container">
+                        <span class="metric-value" id="hr">0</span>
+                        <span class="metric-unit">BPM</span>
+                    </div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Stress Index</div>
+                    <div class="metric-value-container">
+                        <span class="metric-value" id="rmssd">0.0</span>
+                        <span class="metric-unit">ms</span>
+                    </div>
+                </div>
+            </div>
+            <div class="status-pill-container">
+                <div id="statusBadge" class="status-indicator status-none">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.5">
+                        <path
+                            d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" />
+                    </svg>
+                    Awaiting Pulse
+                </div>
+            </div>
+        </div>
+
+        <!-- Sensor Reading Graph Card -->
+        <div class="card">
+            <div class="card-title">Biometric Waveform</div>
+            <div class="wave-container">
+                <div class="glow-effect"></div>
+                <canvas id="pulseCanvas"></canvas>
+            </div>
+        </div>
+
+        <!-- HRM Graph Card -->
+        <div class="card">
+            <div class="card-title">Heart Rate History</div>
+            <div class="chart-box">
+                <canvas id="hrChart"></canvas>
+            </div>
+        </div>
+
+        <!-- AI Recommendation Card -->
+        <div id="aiCard" class="card ai-card">
+            <div class="ai-title">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                AI Wellness Interpretation
+            </div>
+            <div id="aiMessage" class="ai-message">
+                Synthesizing your biometric signature...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const i18n = {
+            relaxed: [
+                "Your heart is in a perfect state of flow. Today is a great day for deep creative work.",
+                "Optimal recovery detected. Your nervous system is thriving beautifully right now.",
+                "A rare state of zen! Use this calm energy to tackle your most complex tasks.",
+                "Excellent vagal tone. You've clearly been managing your stress levels effectively.",
+                "Your body is at peace. This is the ideal time for meditation or light yoga.",
+                "High HRV confirms you're well-rested. Consider a challenging workout today.",
+                "Your parasympathetic system is dominant. Enjoy this feeling of natural tranquility."
+            ],
+            normal: [
+                "Stable baseline detected. You're handling your daily load well, but stay mindful.",
+                "Good balance. Remember to take micro-breaks every hour to maintain this level.",
+                "Your rhythm is steady. A 5-minute walk outside would boost these metrics further.",
+                "Classic healthy range. You're well-positioned for a standard productive day.",
+                "Moderate resilience. Avoid over-caffeinating to keep your heart rhythm smooth."
+            ],
+            fatigue: [
+                "High stress detected. It's time to step away from screens for 15 minutes.",
+                "Low HRV suggests physical or mental strain. Prioritize sleep tonight.",
+                "Your nervous system is under pressure. Try slow, deep 'Box Breathing' now.",
+                "Tension alert. Hydrate immediately—low water levels impact heart variability.",
+                "Your heart is working hard. Avoid intense exercise and heavy meals for now."
+            ]
+        };
+
+        const socket = io();
+        const hrEl = document.getElementById('hr');
+        const rmssdEl = document.getElementById('rmssd');
+        const statusBadge = document.getElementById('statusBadge');
+        const aiCard = document.getElementById('aiCard');
+        const aiMessage = document.getElementById('aiMessage');
+        const connDot = document.getElementById('connDot');
+        const connText = document.getElementById('connText');
+
+        // Pulse Wave Logic
+        const pulseCanvas = document.getElementById('pulseCanvas');
+        const pCtx = pulseCanvas.getContext('2d');
+        let pulseData = [];
+        const maxPulsePoints = 200;
+
+        function resizePulseCanvas() {
+            pulseCanvas.width = pulseCanvas.parentElement.clientWidth;
+            pulseCanvas.height = pulseCanvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resizePulseCanvas);
+        resizePulseCanvas();
+
+        function drawPulse() {
+            pCtx.clearRect(0, 0, pulseCanvas.width, pulseCanvas.height);
+            if (pulseData.length < 2) return requestAnimationFrame(drawPulse);
+
+            const gradient = pCtx.createLinearGradient(0, 0, pulseCanvas.width, 0);
+            gradient.addColorStop(0, '#818cf8');
+            gradient.addColorStop(1, '#c084fc');
+
+            pCtx.beginPath();
+            pCtx.strokeStyle = gradient;
+            pCtx.lineWidth = 4;
+            pCtx.lineJoin = 'round';
+            pCtx.lineCap = 'round';
+
+            let min = Math.min(...pulseData);
+            let max = Math.max(...pulseData);
+            if (max === min) max = min + 1;
+            let range = max - min;
+
+            const step = pulseCanvas.width / (maxPulsePoints - 1);
+
+            for (let i = 0; i < pulseData.length; i++) {
+                const x = i * step;
+                const y = pulseCanvas.height - ((pulseData[i] - min) / range * (pulseCanvas.height * 0.7) + (pulseCanvas.height * 0.15));
+                if (i === 0) pCtx.moveTo(x, y);
+                else pCtx.lineTo(x, y);
+            }
+            // Add subtle shadow glow to the line
+            pCtx.shadowBlur = 10;
+            pCtx.shadowColor = 'rgba(129, 140, 248, 0.5)';
+            pCtx.stroke();
+            requestAnimationFrame(drawPulse);
+        }
+        requestAnimationFrame(drawPulse);
+
+        // HR Chart Logic
+        const ctx = document.getElementById('hrChart').getContext('2d');
+        const hrChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: Array(40).fill(''),
+                datasets: [{
+                    data: Array(40).fill(60),
+                    borderColor: '#22d3ee',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: 'rgba(34, 211, 238, 0.05)'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                scales: {
+                    y: {
+                        display: true,
+                        min: 40,
+                        max: 140,
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: { color: '#64748b', font: { size: 10 } }
+                    },
+                    x: { display: false }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        function resetUI() {
+            hrEl.textContent = '0';
+            rmssdEl.textContent = '0.0';
+            statusBadge.className = 'status-indicator status-none';
+            statusBadge.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg> Awaiting Pulse';
+            aiCard.style.display = 'none';
+            pulseData = [];
+            hrChart.data.datasets[0].data = Array(40).fill(60);
+            hrChart.update();
+        }
+
+        socket.on('serialConnected', (data) => {
+            connDot.style.background = '#34d399';
+            connDot.style.boxShadow = '0 0 10px #34d399';
+            connText.textContent = `Streaming from ${data.port}`;
+        });
+
+        socket.on('serialDisconnected', () => {
+            connDot.style.background = '#f87171';
+            connDot.style.boxShadow = '0 0 10px #f87171';
+            connText.textContent = 'Sensor Disconnected';
+        });
+
+        socket.on('irData', (data) => {
+            if (data.value > 1000) {
+                pulseData.push(data.value);
+                if (pulseData.length > maxPulsePoints) pulseData.shift();
+            }
+        });
+
+        socket.on('hrv', (data) => {
+            if (data.reset) {
+                resetUI();
+                return;
+            }
+
+            hrEl.textContent = Math.round(data.hr);
+            rmssdEl.textContent = parseFloat(data.rmssd).toFixed(1);
+
+            statusBadge.className = 'status-indicator';
+            let icon = '';
+
+            if (data.status === 'Relaxed') {
+                statusBadge.classList.add('status-relaxed');
+                statusBadge.textContent = 'Relaxed / Optimal';
+                icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>';
+            } else if (data.status === 'Normal') {
+                statusBadge.classList.add('status-normal');
+                statusBadge.textContent = 'Normal / Active';
+                icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+            } else {
+                statusBadge.classList.add('status-fatigue');
+                statusBadge.textContent = 'Stress Detected';
+                icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+            }
+            statusBadge.innerHTML = icon + ' ' + statusBadge.textContent;
+
+            if (data.final === true) {
+                aiCard.style.display = 'block';
+                const pool = data.status === 'Relaxed' ? i18n.relaxed : (data.status === 'Normal' ? i18n.normal : i18n.fatigue);
+                aiMessage.textContent = pool[Math.floor(Math.random() * pool.length)];
+            }
+
+            hrChart.data.datasets[0].data.push(data.hr);
+            hrChart.data.datasets[0].data.shift();
+            hrChart.update();
+        });
+
+        resetUI();
+    </script>
+</body>
+
+</html>
